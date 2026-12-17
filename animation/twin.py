@@ -79,7 +79,7 @@ class Item:
         s.rq = R(g.uniform(0, 6), g.normal(size=3)); s.t0 = T_DROP[k]; s.tl = s.t0+T_FALL; s.b0 = belt(s.tl)
         s.te = when(s.b0+832-X_DROP)                       # leaves belt
         s.tt = s.te+.42; s.ts = s.tt+.55; s.tf = s.ts+.55; s.tb = s.tf+.42   # on tray, starts slide, leaves tray, in bin
-        s.batch = min(k//10, 2); i = k % 10; s.vis0 = BAGS[s.batch]+1.5
+        s.batch = min(k//10, 2); i = k % 10; s.vis0 = BAGS[s.batch]+2.6+.28*(i % 10)
         s.hop = np.array([85+[-40, 0, 40, -20, 22][i % 5]*(1+.25*(i//5)), [-30, 25, -20, 38, 34][i % 5]*1.1, 606+40*(i//5)+g.uniform(0, 8)])
         n = sum(INFO[q][0] == s.org for q in SEQ[:k]); s.n = n; lay, j = divmod(n, 6)
         cx = 1002 if s.org else 778
@@ -89,11 +89,11 @@ class Item:
         yaw = R(s.yaw, [0, 0, 1])
         if t < s.vis0: return None
         if t < s.t0:
-            q = ss(s.t0-1.0, s.t0, t); p = s.hop*(1-q)+np.array([X_DROP-(X_DROP-85)*(1-q), s.y, 548])*q
+            q = ss(s.t0-1.0, s.t0, t); g = ss(0, 1.6, t-s.vis0); p = (np.array([85, 0, 625])*(1-g)+s.hop*g)*(1-q)+np.array([85, s.y*.5, 548])*q   # emerges from the torn bag
             j = 1.6*np.array([np.sin(19*t+s.k), np.sin(23*t+2*s.k), np.sin(17*t+3*s.k)])
-            return T(p+j)@R(.12*np.sin(8*t+s.k)+(1-q)*s.k, s.spin)@yaw
+            return T(p+j)@R(.12*np.sin(8*t+s.k)+(1-q)*s.k, s.spin)@yaw@np.diag([*[(.15+.85*g)*(1-.35*q)]*3, 1])
         if t < s.tl:
-            u = t-s.t0; return T([X_DROP, s.y, 548-G*u*u/2+(s.h-18)*u/T_FALL])@yaw
+            u = t-s.t0; v = u/T_FALL; c = .65+.35*ss(.55, 1, v); return T([85+(X_DROP-85)*ss(.45, 1, v), s.y*(.5+.5*v), 548-G*u*u/2+(s.h-18)*v])@yaw@np.diag([c, c, c, 1])
         if t < s.te:
             b = 5*abs(np.sin(9*(t-s.tl)))*np.exp(-6*(t-s.tl)); return T([X_DROP+belt(t)-s.b0, s.y, TOP+s.h+b])@yaw
         if t < s.tt:
@@ -125,7 +125,7 @@ def weights(t):      # (other, organic) grams with a short settling time
     return w
 def counts(t): return [sum(1 for i in items() if t > i.tb and i.org == o) for o in (0, 1)]
 def fills(t): return [min(99, sum(4.5*ss(i.tb, i.tb+.5, t) for i in items() if i.org == o)) for o in (0, 1)]
-def beam_broken(t): return any(i.t0+T_FALL*.6 < t < i.tl+.65 for i in items())
+def beam_broken(t): return any(i.t0+T_FALL*.8 < t < i.tl+.65 for i in items())
 def blade_angle(t):  # spins from just before the bag lands
     x = max(0, t-13.2); return 2.6*(x-1+np.exp(-x))
 
@@ -171,8 +171,8 @@ class Scene:
             for i in range(6):
                 q = blade(); q.apply_transform(R(np.pi/2, [1, 0, 0])); q.apply_transform(R(i*.42, [0, 1, 0])); q.apply_translation([0, -38+16*i+8*off-(.0), 0]); b.append(q)
             s.add(n, cat(b), '#aeb6c0', metallic=.8, roughness=.3)
-        s.add('shred_motor', cat([box(44, 126, 66, 84, 538, 584), cyl([85, 106, 561], 'y', 19, 46)]), '#33373e')
-        s.add('shred_cap', cyl([85, 131, 561], 'y', 13, 5), '#b98b2d', **al)
+        s.add('shred_motor', cat([box(44, 126, 78, 92, 538, 584), cyl([85, 114, 561], 'y', 19, 46)]), '#33373e')
+        s.add('shred_cap', cyl([85, 139, 561], 'y', 13, 5), '#b98b2d', **al)
         # conveyor gear motor at tail roller
         s.add('motor', cat([box(-22, 22, -136, -112, 378, 422), cyl([0, -163, 400], 'y', 19, 54)]), '#3b4048', roughness=.4)
         s.add('motor_cap', cyl([0, -191, 400], 'y', 16, 4), '#c79a35', **al)
