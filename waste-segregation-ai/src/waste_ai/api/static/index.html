@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Waste Segregation — Edge AI Console</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --subtle: #f1f3f5;
+      --border: #e2e6ec;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #111827;
+      --org: #16a34a;
+      --oth: #2563eb;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 28px;
+      max-width: 1320px;
+      margin-inline: auto;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+    .title h1 { margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--text); }
+    .title p { margin: 4px 0 0; font-size: 0.84rem; color: var(--muted); }
+    .tabs { display: flex; gap: 6px; background: var(--subtle); padding: 4px; border-radius: 8px; border: 1px solid var(--border); }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .card-head h2 { margin: 0; font-size: 0.96rem; font-weight: 600; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-weight: 500;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+    .dot.busy { background: #eab308; }
+
+    /* Live Camera */
+    .cam-frame {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f1f3f5;
+      object-fit: cover;
+      display: block;
+    }
+    .scan-bar-wrap {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .scan-track {
+      flex: 1;
+      height: 7px;
+      background: var(--subtle);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .scan-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.2s linear;
+    }
+
+    /* Full 360 Interactive Donut Window */
+    .donut-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0 4px;
+    }
+    .donut-box {
+      position: relative;
+      width: 248px;
+      height: 248px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .donut-svg {
+      width: 248px;
+      height: 248px;
+      overflow: visible;
+    }
+    .donut-seg {
+      fill: none;
+      stroke-width: 20;
+      stroke-linecap: round;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), stroke-width 0.2s ease, filter 0.2s ease;
+    }
+    .donut-seg.popped {
+      stroke-width: 28;
+      filter: drop-shadow(0 4px 10px rgba(17, 24, 39, 0.18));
+    }
+    .donut-center {
+      position: absolute;
+      text-align: center;
+      pointer-events: none;
+      max-width: 150px;
+    }
+    .donut-pct {
+      font-size: 2.3rem;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--text);
+    }
+    .donut-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .donut-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Legend row */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 16px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      width: 100%;
+    }
+    .leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.80rem;
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .leg-item:hover, .leg-item.active {
+      background: var(--subtle);
+      transform: translateY(-1px);
+    }
+    .leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .leg-pct { color: var(--muted); font-weight: 600; }
+
+    /* Biodegradable / Non-Biodegradable two-box split */
+    .bio-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .bio-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--subtle);
+      transition: all 0.2s ease;
+    }
+    .bio-box .bio-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .bio-box .bio-pct {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .bio-box .bio-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .bio-box.active-bio {
+      background: #f0fdf4;
+      border-color: #16a34a;
+    }
+    .bio-box.active-bio .bio-head,
+    .bio-box.active-bio .bio-pct { color: #15803d; }
+    .bio-box.active-nonbio {
+      background: #eff6ff;
+      border-color: #2563eb;
+    }
+    .bio-box.active-nonbio .bio-head,
+    .bio-box.active-nonbio .bio-pct { color: #1d4ed8; }
+
+    /* Result Summary Strip */
+    .verdict {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .verdict-bin {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .verdict-bin.ORGANIC { color: var(--org); border-color: #bbf7d0; background: #f0fdf4; }
+    .verdict-bin.OTHER { color: var(--oth); border-color: #bfdbfe; background: #eff6ff; }
+
+    /* Controls */
+    .controls-grid { display: grid; gap: 14px; margin-top: 16px; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field label b { color: var(--text); }
+    select, input[type="file"], button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+    select { width: 100%; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+    button:hover { opacity: 0.92; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.83rem; cursor: pointer; }
+
+    pre {
+      margin: 10px 0 0;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.75rem;
+      color: #374151;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">
+      <h1>Smart Waste Segregation Console</h1>
+      <p id="envLine">Detecting camera and node hardware...</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('live', this)">Waste Detection</button>
+      <button class="tab-btn" onclick="showTab('network', this)">Collection &amp; Diagnostics</button>
+    </div>
+  </div>
+
+  <!-- TAB 1 -->
+  <div id="tab-live" class="workspace">
+    <!-- Left: Always-on Camera + Scan Control -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Live Camera Feed</h2>
+        <span class="pill"><span id="camDot" class="dot"></span><span id="camStatusText">Connecting...</span></span>
+      </div>
+      <img id="liveStream" class="cam-frame" src="/api/camera/stream" alt="Live Camera" />
+
+      <div class="scan-bar-wrap">
+        <button class="primary" onclick="triggerScan()">Scan Item (<span id="durBtnLbl">2.0</span>s)</button>
+        <div class="scan-track"><div id="scanFill" class="scan-fill"></div></div>
+        <span id="scanText" style="font-size:0.80rem;color:var(--muted);min-width:118px;text-align:right;">Initializing...</span>
+      </div>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+        <div class="row">
+          <input type="file" id="uploadFile" accept="image/*" style="flex:1;" />
+          <button onclick="classifyUpload()">Analyze Photo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: 360 Round Waste Distribution + Sensor Controls -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Classification Breakdown</h2>
+        <span class="pill" id="lockPill">Analyzing...</span>
+      </div>
+
+      <div class="donut-wrap">
+        <div class="donut-box" onmouseleave="clearActiveSeg()">
+          <svg id="donutSvg" class="donut-svg" viewBox="0 0 248 248"></svg>
+          <div class="donut-center">
+            <div class="donut-pct" id="centerPct">—</div>
+            <div class="donut-name" id="centerName">Analyzing...</div>
+            <div class="donut-sub" id="centerSub">Hold item steady</div>
+          </div>
+        </div>
+        <div class="legend" id="donutLegend"></div>
+      </div>
+
+      <div class="bio-grid">
+        <div id="boxBio" class="bio-box">
+          <div class="bio-head"><span>Biodegradable</span><span id="badgeBio"></span></div>
+          <div class="bio-pct" id="pctBio">—</div>
+          <div class="bio-sub">Organic &rarr; Green Bin</div>
+        </div>
+        <div id="boxNonBio" class="bio-box">
+          <div class="bio-head"><span>Non-Biodegradable</span><span id="badgeNonBio"></span></div>
+          <div class="bio-pct" id="pctNonBio">—</div>
+          <div class="bio-sub">Other &rarr; Blue Bin</div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div>
+          <div style="font-size:0.82rem;font-weight:600;" id="verdictTitle">Awaiting 2.0s scan...</div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" id="verdictSub">Automatically waits 2s on closest item, then locks result.</div>
+        </div>
+        <div class="verdict-bin" id="verdictBin">—</div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="row">
+          <div style="flex:1;min-width:180px;">
+            <label style="font-size:0.78rem;color:var(--muted);display:block;margin-bottom:4px;">Model</label>
+            <select id="modelMode" onchange="pushSensorSettings()">
+              <option value="realtime_mobilenet">Real-World Webcam (MobileNetV3 TFLite)</option>
+              <option value="belt_int8">Conveyor Belt Custom (Int8 · 51.5 KB)</option>
+            </select>
+          </div>
+          <div style="width:130px;">
+            <label style="font-size:0.78rem;color:var(--muted);display:block;margin-bottom:4px;">Analyze Wait</label>
+            <select id="scanDur" onchange="durBtnLbl.textContent=this.value; pushSensorSettings()">
+              <option value="1.5">1.5 seconds</option>
+              <option value="2.0" selected>2.0 seconds</option>
+              <option value="3.0">3.0 seconds</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;">
+          <select id="camIndex" style="width:auto;" onchange="pushSensorSettings()">
+            <option value="0">Camera 0 (Default)</option>
+            <option value="1">Camera 1 (USB)</option>
+          </select>
+          <label class="check"><input type="checkbox" id="autoRescan" checked onchange="pushSensorSettings()" /> Auto-scan on new item</label>
+        </div>
+
+        <div class="field">
+          <label><span>Moisture Sensor</span><b id="moistLbl">50%</b></label>
+          <input type="range" id="moisture" min="0" max="100" value="50"
+                 oninput="moistLbl.textContent=this.value+'%'" onchange="pushSensorSettings()" />
+        </div>
+
+        <div class="row" style="justify-content:space-between;">
+          <label class="check"><input type="checkbox" id="metalFlag" onchange="pushSensorSettings()" /> Inductive Metal Detected</label>
+          <span style="font-size:0.80rem;color:var(--muted);">Pi Temp: <b id="tempLbl" style="color:var(--text);">46°C</b></span>
+        </div>
+        <input type="range" id="piTemp" min="35" max="82" value="46"
+               oninput="tempLbl.textContent=this.value+'°C'" onchange="pushSensorSettings()" />
+      </div>
+
+      <pre id="uartLog">UART 115200 (ESP32 + TB6600 / 17HS4401) waiting for scan lock...</pre>
+    </div>
+  </div>
+
+  <!-- TAB 2 -->
+  <div id="tab-network" class="hidden">
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-head">
+        <h2>Smart Collection &amp; Biogas Network</h2>
+        <span class="pill" id="netSummary">Loading...</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Node</th><th>Location</th><th>Fill</th><th>Hrs to Full</th>
+            <th>MQ-4 Gas</th><th>Spoilage</th><th>Priority</th><th>Status</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="netBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Empty-Belt Wet Residue Check</h2></div>
+      <div class="row">
+        <span style="font-size:0.84rem;color:var(--muted);">Residue Level: <b id="foulVal" style="color:var(--text);">0.00</b></span>
+        <input type="range" id="foulSlider" min="0" max="1" step="0.05" value="0.0" style="max-width:260px;"
+               oninput="foulVal.textContent=Number(this.value).toFixed(2)" />
+        <button onclick="checkBelt()">Inspect Belt</button>
+        <span id="foulingResult" class="pill">Ready</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PALETTE = {
+      plastic_bottle: { label: 'Plastic', color: '#2563eb' },
+      banana_peel:    { label: 'Banana Peel', color: '#eab308' },
+      apple:          { label: 'Fruit / Apple', color: '#dc2626' },
+      vegetable:      { label: 'Vegetable', color: '#16a34a' },
+      metal_can:      { label: 'Metal Can', color: '#64748b' },
+      paper:          { label: 'Paper', color: '#8b5cf6' },
+    };
+
+    let currentSegments = [];
+    let defaultTopKey = null;
+    let lockedResultKey = '';
+    let activeKey = null;
+
+    function showTab(name, btn) {
+      document.getElementById('tab-live').classList.toggle('hidden', name !== 'live');
+      document.getElementById('tab-network').classList.toggle('hidden', name !== 'network');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (name === 'network') loadCollection();
+    }
+
+    function polarToXY(cx, cy, r, deg) {
+      const rad = (deg - 90) * Math.PI / 180;
+      return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+    }
+
+    function arcPath(cx, cy, r, a0, a1) {
+      const [x0, y0] = polarToXY(cx, cy, r, a0);
+      const [x1, y1] = polarToXY(cx, cy, r, a1);
+      const large = (a1 - a0) > 180 ? 1 : 0;
+      return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+    }
+
+    function setActiveSeg(key) {
+      activeKey = key;
+      document.querySelectorAll('.donut-seg').forEach(el => {
+        const isPop = el.dataset.key === key;
+        el.classList.toggle('popped', isPop);
+        el.style.transform = isPop ? `translate(${el.dataset.dx}px, ${el.dataset.dy}px)` : 'translate(0px, 0px)';
+      });
+      document.querySelectorAll('.leg-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.key === key);
+      });
+      const seg = currentSegments.find(s => s.key === key) || currentSegments.find(s => s.key === defaultTopKey);
+      if (seg) {
+        document.getElementById('centerPct').textContent = `${Math.round(seg.prob * 100)}%`;
+        document.getElementById('centerPct').style.color = seg.color;
+        document.getElementById('centerName').textContent = seg.label;
+        document.getElementById('centerSub').textContent = seg.key === defaultTopKey ? 'Top model match' : 'Selected category';
+      }
+    }
+
+    function clearActiveSeg() {
+      if (defaultTopKey) setActiveSeg(defaultTopKey);
+    }
+
+    function drawDonut(classProbs) {
+      const svg = document.getElementById('donutSvg');
+      const legend = document.getElementById('donutLegend');
+
+      const entries = Object.entries(classProbs)
+        .map(([k, v]) => ({
+          key: k,
+          prob: Math.max(0, Number(v)),
+          label: (PALETTE[k] || {}).label || k,
+          color: (PALETTE[k] || {}).color || '#6b7280',
+        }))
+        .sort((a, b) => b.prob - a.prob);
+
+      const visible = entries.filter(e => e.prob >= 0.015);
+      currentSegments = visible;
+      defaultTopKey = entries[0]?.key || null;
+
+      // Full 360 circle with clean rounded gaps
+      const gapDeg = visible.length > 1 ? 10 : 0;
+      const totalSpan = 360 - gapDeg * visible.length;
+      const totalProb = visible.reduce((s, e) => s + e.prob, 0) || 1;
+
+      let angle = 0;
+      let paths = `<circle cx="124" cy="124" r="96" fill="none" stroke="#f1f3f5" stroke-width="20" />`;
+      for (const seg of visible) {
+        const span = Math.max(4, (seg.prob / totalProb) * totalSpan);
+        const midRad = ((angle + span / 2) - 90) * Math.PI / 180;
+        const dx = (Math.cos(midRad) * 7).toFixed(2);
+        const dy = (Math.sin(midRad) * 7).toFixed(2);
+        const d = arcPath(124, 124, 96, angle, angle + span);
+        paths += `<path class="donut-seg" data-key="${seg.key}" data-dx="${dx}" data-dy="${dy}" d="${d}" stroke="${seg.color}"
+          onmouseenter="setActiveSeg('${seg.key}')"
+          ontouchstart="event.preventDefault(); setActiveSeg('${seg.key}')"
+          onclick="setActiveSeg('${seg.key}')" />`;
+        angle += span + gapDeg;
+      }
+      svg.innerHTML = paths;
+
+      legend.innerHTML = entries.map(e => `
+        <div class="leg-item" data-key="${e.key}"
+             onmouseenter="setActiveSeg('${e.key}')"
+             onclick="setActiveSeg('${e.key}')">
+          <span class="leg-dot" style="background:${e.color}"></span>
+          <span>${e.label}</span>
+          <span class="leg-pct">${Math.round(e.prob * 100)}%</span>
+        </div>`).join('');
+
+      setActiveSeg(activeKey && visible.some(s => s.key === activeKey) ? activeKey : defaultTopKey);
+    }
+
+    function renderLockedResult(res, forceRedraw = false) {
+      if (!res || !res.decision) return;
+      const sig = `${res.item_id}_${res.decision.final_stream}_${res.decision.mode}_${Math.round(res.decision.confidence*1000)}`;
+      if (!forceRedraw && sig === lockedResultKey) return;
+      lockedResultKey = sig;
+
+      const dec = res.decision;
+      const vis = dec.vision || {};
+      const topLabel = (PALETTE[vis.predicted_class] || {}).label || dec.final_stream;
+      const rawNote = (vis.raw_label && vis.raw_label !== vis.predicted_class)
+        ? ` · Saw: ${vis.raw_label.replace(/_/g, ' ')}` : '';
+
+      document.getElementById('verdictTitle').textContent = `Detected: ${topLabel}${rawNote}`;
+      document.getElementById('verdictSub').textContent = dec.reason;
+      const binEl = document.getElementById('verdictBin');
+      binEl.className = `verdict-bin ${dec.final_stream}`;
+      binEl.textContent = `${dec.final_stream} → ${dec.target_bin} BIN (${Math.round(dec.confidence * 100)}%)`;
+
+      // Update Biodegradable vs Non-Biodegradable boxes
+      const bioPct = Math.round((dec.fused_p_organic ?? (vis.p_organic ?? 0.5)) * 100);
+      const nonBioPct = 100 - bioPct;
+      const isBio = dec.final_stream === 'ORGANIC';
+      document.getElementById('pctBio').textContent = `${bioPct}%`;
+      document.getElementById('pctNonBio').textContent = `${nonBioPct}%`;
+      document.getElementById('boxBio').className = `bio-box${isBio ? ' active-bio' : ''}`;
+      document.getElementById('boxNonBio').className = `bio-box${!isBio ? ' active-nonbio' : ''}`;
+      document.getElementById('badgeBio').textContent = isBio ? 'DETECTED' : '';
+      document.getElementById('badgeNonBio').textContent = !isBio ? 'DETECTED' : '';
+
+      if (vis.class_probs) {
+        activeKey = null;
+        drawDonut(vis.class_probs);
+      }
+
+      if (res.uart) {
+        document.getElementById('uartLog').textContent =
+          `TX -> ${res.uart.tx_frame}\nRX <- ${JSON.stringify(res.uart.rx_ack)}`;
+      }
+    }
+
+    async function loadHealth() {
+      const r = await fetch('/api/health');
+      const d = await r.json();
+      document.getElementById('envLine').textContent =
+        `${d.environment.camera_source}  ·  ${d.hardware.edge_board} + ${d.hardware.motor} + ${d.hardware.motor_driver}`;
+    }
+
+    async function triggerScan() {
+      lockedResultKey = '';
+      await fetch('/api/camera/analyze', { method: 'POST' });
+      pollCameraStatus();
+    }
+
+    async function pushSensorSettings() {
+      const fd = new FormData();
+      fd.append('moisture_pct', document.getElementById('moisture').value);
+      fd.append('pi_temp_c', document.getElementById('piTemp').value);
+      fd.append('metal_detected', document.getElementById('metalFlag').checked);
+      fd.append('auto_rescan', document.getElementById('autoRescan').checked);
+      fd.append('analysis_duration_s', document.getElementById('scanDur').value);
+      fd.append('model_mode', document.getElementById('modelMode').value);
+      fd.append('camera_index', document.getElementById('camIndex').value);
+      await fetch('/api/camera/sensors', { method: 'POST', body: fd });
+    }
+
+    async function pollCameraStatus() {
+      try {
+        const r = await fetch('/api/camera/status');
+        const d = await r.json();
+        const dot = document.getElementById('camDot');
+        const st = document.getElementById('camStatusText');
+        if (d.available) {
+          st.textContent = `${d.platform.label} · ${d.platform.resolution[0]}x${d.platform.resolution[1]}`;
+          dot.classList.toggle('busy', d.scan_state === 'ANALYZING');
+        } else {
+          st.textContent = d.error || 'Camera unavailable';
+          dot.classList.add('busy');
+        }
+
+        const fill = document.getElementById('scanFill');
+        const scanTxt = document.getElementById('scanText');
+        const lockPill = document.getElementById('lockPill');
+        if (d.scan_state === 'ANALYZING') {
+          fill.style.width = `${Math.round(d.scan_progress * 100)}%`;
+          scanTxt.textContent = `Analyzing (${d.scan_remaining_s.toFixed(1)}s)...`;
+          lockPill.textContent = `Analyzing (${d.samples_collected} frames)`;
+        } else {
+          fill.style.width = '100%';
+          scanTxt.textContent = 'Result Locked';
+          lockPill.textContent = `Static · ${d.latest_result?.samples_averaged ?? 0} frames avg`;
+        }
+
+        if (d.latest_result) renderLockedResult(d.latest_result);
+      } catch (_) {}
+    }
+
+    async function classifyUpload() {
+      const f = document.getElementById('uploadFile').files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append('file', f);
+      fd.append('moisture_1_pct', document.getElementById('moisture').value);
+      fd.append('moisture_2_pct', document.getElementById('moisture').value);
+      fd.append('metal_detected', document.getElementById('metalFlag').checked);
+      fd.append('pi_temp_c', document.getElementById('piTemp').value);
+      fd.append('model_mode', document.getElementById('modelMode').value);
+      const r = await fetch('/api/classify', { method: 'POST', body: fd });
+      const res = await r.json();
+      document.getElementById('lockPill').textContent = 'Static · Photo';
+      renderLockedResult(res, true);
+    }
+
+    async function loadCollection() {
+      const r = await fetch('/api/collection');
+      const d = await r.json();
+      const s = d.network_summary;
+      document.getElementById('netSummary').textContent =
+        `Trip Reduction: ${s.estimated_trip_reduction_pct}% · Biogas: ${s.total_biogas_potential_kwh} kWh · Dispatch: ${s.nodes_needing_dispatch}/${s.total_nodes}`;
+      document.getElementById('netBody').innerHTML = d.nodes.map(n => `
+        <tr>
+          <td><b>${n.node_id}</b></td><td>${n.location}</td><td>${n.max_fill_pct}%</td><td>${n.hours_until_full} h</td>
+          <td>${n.mq4_ppm} ppm</td><td>${n.spoilage_risk}</td><td><b>${n.priority_score}</b></td>
+          <td>${n.dispatch_status}</td><td>${n.recommendation}</td>
+        </tr>`).join('');
+    }
+
+    async function checkBelt() {
+      const fd = new FormData();
+      fd.append('fouled_level', document.getElementById('foulSlider').value);
+      const r = await fetch('/api/belt-check', { method: 'POST', body: fd });
+      const d = await r.json();
+      document.getElementById('foulingResult').textContent = `${d.status} (${(d.fouling_score * 100).toFixed(1)}%)`;
+    }
+
+    loadHealth();
+    pushSensorSettings();
+    pollCameraStatus();
+    setInterval(pollCameraStatus, 350);
+  </script>
+</body>
+</html>

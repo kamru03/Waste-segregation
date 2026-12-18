@@ -1,0 +1,9 @@
+# Lightweight dependencies for Raspberry Pi 3B (1 GB RAM)
+numpy>=1.26
+pillow>=10.0
+opencv-python-headless>=4.9
+ai-edge-litert>=1.0
+pyserial>=3.5
+fastapi>=0.111
+uvicorn>=0.30
+python-multipart>=0.0.9

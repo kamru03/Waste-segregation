@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "waste-segregation-ai"
+version = "0.1.0"
+description = "Edge AI, Multimodal Sensor Fusion, and Smart Collection System for Decentralized Waste Segregation (VK26-IITH-SC-0100)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "opencv-python-headless>=4.9",
+    "scikit-learn>=1.4",
+    "fastapi>=0.111",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+train = ["tensorflow>=2.16"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

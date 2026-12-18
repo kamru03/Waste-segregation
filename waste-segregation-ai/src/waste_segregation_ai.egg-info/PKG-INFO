@@ -1,0 +1,93 @@
+Metadata-Version: 2.4
+Name: waste-segregation-ai
+Version: 0.1.0
+Summary: Edge AI, Multimodal Sensor Fusion, and Smart Collection System for Decentralized Waste Segregation (VK26-IITH-SC-0100)
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: numpy>=1.26
+Requires-Dist: pillow>=10.0
+Requires-Dist: opencv-python-headless>=4.9
+Requires-Dist: scikit-learn>=1.4
+Requires-Dist: fastapi>=0.111
+Requires-Dist: uvicorn>=0.30
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: pyserial>=3.5
+Provides-Extra: train
+Requires-Dist: tensorflow>=2.16; extra == "train"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"
+
+# Decentralized Smart Waste Segregation & Collection — Edge AI
+
+**Vishwakarma Awards 2026–27 (`VK26-IITH-SC-0100`)**
+
+This repository is a standalone AI/ML & edge-control companion module inside `c:\Users\gunja\Waste-segregation\waste-segregation-ai` (without modifying any existing CAD, simulation, or animation files in the parent folder). It implements the intelligence, safety fallbacks, thermal/energy protections, and smart-collection analytics matching the physical Raspberry Pi 4 + ESP32 + multi-sensor architecture.
+
+---
+
+## Key Innovations Built
+
+1. **Biogas-Safe Multimodal Sensor Fusion (`src/waste_ai/edge/fusion.py`)**
+   - Combines temperature-calibrated **TFLite Vision** with **capacitive moisture sensors** and the **LJ12A3 inductive metal sensor**.
+   - **Hard Metal Override**: Any inductive metal detection forces routing to `OTHER` (`BLUE` bin) to protect the bio-waste digester.
+   - **Biogas Purity Guard**: Low-confidence or high-entropy (ambiguous/mixed) items fail-safe to `OTHER` rather than contaminating `ORGANIC`.
+   - **ESP32 Sensor-Only Fallback**: If the Pi camera fails or Pi CPU reaches `78 °C`, decisions fall back cleanly to moisture + metal.
+
+2. **Messy-Waste Domain-Randomized Augmentations (`src/waste_ai/vision/augment.py`)**
+   - Targets the **Classification Gap** (clean public datasets vs real wet, crushed household MSW under a `12 V` LED strip) using wet specular sheen, crushed spatial warping, organic smears, directional conveyor blur, and LED glare bands.
+   - Includes `src/waste_ai/vision/capture_tool.py` to capture real labeled belt frames on the Pi 4 (pulsing GPIO17 MOSFET LEDs).
+
+3. **Thermal & Power Governor + Belt Wet-Residue Fouling Detector (`src/waste_ai/edge/thermal_and_fouling.py`)**
+   - Monitors Pi 4 temperature (`vcgencmd measure_temp`) to scale FPS (`10 FPS` → `2.5 FPS` at `70 °C` → `0 FPS` sensor fallback at `78 °C`) before the `80 °C` hardware throttle limit.
+   - Compares empty-belt frames against a clean baseline to warn of wet food residue buildup (`WET_RESIDUE_WARNING`) before belt/shredder jams.
+
+4. **Active-Learning Uncertain Queue (`src/waste_ai/edge/active_learning.py`)**
+   - Automatically saves low-confidence or sensor-disagreement frames to `uncertain_queue/` with sensor telemetry so the team can label only hard real-world samples and retrain.
+
+5. **CRC-8 UART Protocol + ESP32 Firmware (`src/waste_ai/edge/uart_bridge.py`, `esp32_firmware/smart_node_controller.ino`)**
+   - Framed `$<json>*<CRC8>` packets at `115200` baud matching `Pi GPIO14/15 ↔ ESP32 GPIO16/17`, plus reference ESP32 sketch matching the exact Slide 6 pin map.
+
+6. **Smart Community Collection & Biogas Analytics (`src/waste_ai/collection/analytics.py`)**
+   - Estimates hours-to-full (`IR` + `HX711`), methane/spoilage risk (`MQ-4`), biogas kWh potential, and multi-node dispatch priority to quantify weekly collection trip savings.
+
+---
+
+## Quick Start (Windows / PC)
+
+```powershell
+cd C:\Users\gunja\Waste-segregation\waste-segregation-ai
+
+# 1. Generate synthetic messy-waste dataset (clean + wet/crushed validation splits)
+.\.venv\Scripts\python.exe scripts\generate_dataset.py
+
+# 2. Train classifier, calibrate confidence, and export fp16 + int8 TFLite models
+.\.venv\Scripts\python.exe -m waste_ai.vision.train --epochs 12
+
+# 3. Run the automated test suite
+.\.venv\Scripts\python.exe -m pytest -v
+
+# 4. Start the live interactive Edge AI & Collection Dashboard
+.\.venv\Scripts\python.exe scripts\run_demo.py
+```
+
+Then open **http://127.0.0.1:8000** in your browser.
+
+---
+
+## Using Real Household Waste Images
+
+Place real photos (captured via `python -m waste_ai.vision.capture_tool --label banana_peel --count 20` or from a public dataset) into:
+
+```text
+data/
+  train/<class_name>/*.jpg
+  val_messy/<class_name>/*.jpg   # kept strictly separate from training images
+```
+
+Supported `<class_name>` folders: `banana_peel`, `apple`, `vegetable`, `plastic_bottle`, `metal_can`, `paper`.  
+Then re-run training (use `--backbone mobilenetv3 --imagenet` when online for transfer learning):
+
+```powershell
+.\.venv\Scripts\python.exe -m waste_ai.vision.train --backbone mobilenetv3 --imagenet --epochs 15
+```

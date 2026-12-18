@@ -1,0 +1,15 @@
+{
+  "classes": [
+    "banana_peel",
+    "apple",
+    "vegetable",
+    "plastic_bottle",
+    "metal_can",
+    "paper"
+  ],
+  "counts": {
+    "train": 480,
+    "val_clean": 144,
+    "val_messy": 144
+  }
+}
